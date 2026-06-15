@@ -17,6 +17,7 @@ class ChatwootWebhookPayload(BaseModel):
     message_type: str | None = None
     conversation: dict[str, Any] | None = None
     message: dict[str, Any] | None = None
+    private: bool | None = None
 
     def extract_message_content(self) -> str:
         """Extract message content from common Chatwoot webhook shapes."""
@@ -39,6 +40,29 @@ class ChatwootWebhookPayload(BaseModel):
             return self.message["conversation_id"]
 
         return None
+
+    def is_processable_incoming_message(self) -> bool:
+        """Return True only for incoming customer messages we should triage."""
+
+        if self.event and self.event != "message_created":
+            return False
+
+        if self.private is True:
+            return False
+
+        if self.message and self.message.get("private") is True:
+            return False
+
+        message_type = self.message_type
+        if message_type is None and self.message:
+            raw_message_type = self.message.get("message_type")
+            if isinstance(raw_message_type, str):
+                message_type = raw_message_type
+
+        if message_type and message_type != "incoming":
+            return False
+
+        return True
 
 
 class ChatwootWebhookResponse(BaseModel):
