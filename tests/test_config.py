@@ -1,8 +1,10 @@
+from pathlib import Path
+
 from ai_helpdesk.core.config import Settings, get_settings
 
 
 def test_default_settings_are_local() -> None:
-    settings = Settings()
+    settings = Settings(_env_file=None)
 
     assert settings.environment == "local"
     assert settings.ollama_base_url == "http://localhost:11434"
@@ -12,8 +14,14 @@ def test_default_settings_are_local() -> None:
     assert settings.chatwoot_api_access_token is None
 
 
-def test_get_settings_returns_cached_instance() -> None:
-    first = get_settings()
-    second = get_settings()
+def test_get_settings_returns_cached_instance(monkeypatch, tmp_path: Path) -> None:
+    monkeypatch.chdir(tmp_path)
+    get_settings.cache_clear()
 
-    assert first is second
+    try:
+        first = get_settings()
+        second = get_settings()
+
+        assert first is second
+    finally:
+        get_settings.cache_clear()

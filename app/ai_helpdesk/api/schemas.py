@@ -29,6 +29,17 @@ class ChatwootWebhookPayload(BaseModel):
 
         return ""
 
+    def extract_conversation_id(self) -> int | None:
+        """Extract the Chatwoot conversation ID from common webhook shapes."""
+
+        if self.conversation and isinstance(self.conversation.get("id"), int):
+            return self.conversation["id"]
+
+        if self.message and isinstance(self.message.get("conversation_id"), int):
+            return self.message["conversation_id"]
+
+        return None
+
 
 class ChatwootWebhookResponse(BaseModel):
     """Response returned after processing a Chatwoot webhook."""
@@ -36,5 +47,7 @@ class ChatwootWebhookResponse(BaseModel):
     processed: bool
     event: str | None = None
     extracted_message: str = Field(default="")
+    conversation_id: int | None = None
     triage: dict[str, Any] | None = None
+    private_note_created: bool = False
     reason: str

@@ -1,6 +1,6 @@
 from fastapi.testclient import TestClient
 
-from ai_helpdesk.api.main import app, get_triage_service
+from ai_helpdesk.api.main import app, get_chatwoot_client, get_triage_service
 from ai_helpdesk.triage.taxonomy import TriageCategory, TriagePriority, TriageResult
 
 
@@ -14,8 +14,19 @@ class FakeTriageService:
         )
 
 
+class FakeChatwootClient:
+    def __init__(self) -> None:
+        self.notes: list[tuple[int, str]] = []
+
+    async def create_private_note(self, *, conversation_id: int, content: str) -> object:
+        self.notes.append((conversation_id, content))
+        return object()
+
+
 def test_chatwoot_webhook_triages_top_level_content() -> None:
+    fake_chatwoot = FakeChatwootClient()
     app.dependency_overrides[get_triage_service] = lambda: FakeTriageService()
+    app.dependency_overrides[get_chatwoot_client] = lambda: fake_chatwoot
     client = TestClient(app)
 
     try:
@@ -25,6 +36,7 @@ def test_chatwoot_webhook_triages_top_level_content() -> None:
                 "event": "message_created",
                 "content": "I cannot log in after resetting my password.",
                 "message_type": "incoming",
+                "conversation": {"id": 42},
             },
         )
     finally:
@@ -36,11 +48,18 @@ def test_chatwoot_webhook_triages_top_level_content() -> None:
     assert body["processed"] is True
     assert body["event"] == "message_created"
     assert body["extracted_message"] == "I cannot log in after resetting my password."
+    assert body["conversation_id"] == 42
     assert body["triage"]["category"] == "account_access"
+    assert body["private_note_created"] is True
+    assert fake_chatwoot.notes
+    assert fake_chatwoot.notes[0][0] == 42
+    assert "AI triage result" in fake_chatwoot.notes[0][1]
 
 
 def test_chatwoot_webhook_triages_nested_message_content() -> None:
+    fake_chatwoot = FakeChatwootClient()
     app.dependency_overrides[get_triage_service] = lambda: FakeTriageService()
+    app.dependency_overrides[get_chatwoot_client] = lambda: fake_chatwoot
     client = TestClient(app)
 
     try:
@@ -50,6 +69,7 @@ def test_chatwoot_webhook_triages_nested_message_content() -> None:
                 "event": "message_created",
                 "message": {
                     "content": "I cannot log in after resetting my password.",
+                    "conversation_id": 43,
                 },
             },
         )
@@ -58,6 +78,8 @@ def test_chatwoot_webhook_triages_nested_message_content() -> None:
 
     assert response.status_code == 200
     assert response.json()["processed"] is True
+    assert response.json()["conversation_id"] == 43
+    assert response.json()["private_note_created"] is True
 
 
 def test_chatwoot_webhook_skips_payload_without_content() -> None:
