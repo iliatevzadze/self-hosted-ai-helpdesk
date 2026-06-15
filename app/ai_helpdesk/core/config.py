@@ -30,6 +30,14 @@ class Settings(BaseSettings):
         default="http://localhost:3080",
         description="Base URL for the local Chatwoot instance.",
     )
+    chatwoot_account_id: int | None = Field(
+        default=None,
+        description="Numeric Chatwoot account ID used for API write-back.",
+    )
+    chatwoot_api_access_token: str | None = Field(
+        default=None,
+        description="Chatwoot profile API access token used for API write-back.",
+    )
 
     request_timeout_seconds: float = Field(
         default=30.0,
