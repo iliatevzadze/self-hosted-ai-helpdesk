@@ -3,6 +3,7 @@ from collections.abc import AsyncIterator
 from fastapi import Depends, FastAPI
 from pydantic import BaseModel, Field
 
+from ai_helpdesk.api.schemas import ChatwootWebhookPayload, ChatwootWebhookResponse
 from ai_helpdesk.core.config import get_settings
 from ai_helpdesk.core.ollama import OllamaClient
 from ai_helpdesk.triage.service import TriageService
@@ -60,6 +61,32 @@ def create_app() -> FastAPI:
         triage_service: TriageService = Depends(get_triage_service),
     ) -> TriageResult:
         return await triage_service.triage_message(payload.message)
+
+    @app.post("/webhooks/chatwoot", response_model=ChatwootWebhookResponse)
+    async def chatwoot_webhook(
+        payload: ChatwootWebhookPayload,
+        triage_service: TriageService = Depends(get_triage_service),
+    ) -> ChatwootWebhookResponse:
+        message_content = payload.extract_message_content()
+
+        if not message_content:
+            return ChatwootWebhookResponse(
+                processed=False,
+                event=payload.event,
+                extracted_message="",
+                triage=None,
+                reason="No message content found in webhook payload.",
+            )
+
+        triage_result = await triage_service.triage_message(message_content)
+
+        return ChatwootWebhookResponse(
+            processed=True,
+            event=payload.event,
+            extracted_message=message_content,
+            triage=triage_result.model_dump(mode="json"),
+            reason="Webhook message triaged successfully.",
+        )
 
     return app
 
