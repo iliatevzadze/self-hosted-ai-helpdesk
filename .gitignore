@@ -24,3 +24,8 @@ docker-data/
 # Local secrets
 secrets/
 
+
+# Python packaging artifacts
+*.egg-info/
+build/
+dist/
